@@ -16,6 +16,8 @@ use Spryker\Zed\SecurityGui\Communication\Authenticator\LoginFormAuthenticator;
 use Spryker\Zed\SecurityGui\Communication\Badge\MultiFactorAuthBadge;
 use Spryker\Zed\SecurityGui\Communication\Builder\SecurityGuiOptionsBuilder;
 use Spryker\Zed\SecurityGui\Communication\Builder\SecurityGuiOptionsBuilderInterface;
+use Spryker\Zed\SecurityGui\Communication\Canceller\PendingMultiFactorAuthCanceller;
+use Spryker\Zed\SecurityGui\Communication\Canceller\PendingMultiFactorAuthCancellerInterface;
 use Spryker\Zed\SecurityGui\Communication\Checker\LastVisitedPageUrlChecker;
 use Spryker\Zed\SecurityGui\Communication\Checker\LastVisitedPageUrlCheckerInterface;
 use Spryker\Zed\SecurityGui\Communication\EventSubscriber\LastVisitedPageEventSubscriber;
@@ -217,6 +219,14 @@ class SecurityGuiCommunicationFactory extends AbstractCommunicationFactory
     public function getSessionClient(): SecurityGuiToSessionClientInterface
     {
         return $this->getProvidedDependency(SecurityGuiDependencyProvider::CLIENT_SESSION);
+    }
+
+    public function createPendingMultiFactorAuthCanceller(): PendingMultiFactorAuthCancellerInterface
+    {
+        return new PendingMultiFactorAuthCanceller(
+            $this->getTokenStorage(),
+            $this->getSessionClient(),
+        );
     }
 
     /**
