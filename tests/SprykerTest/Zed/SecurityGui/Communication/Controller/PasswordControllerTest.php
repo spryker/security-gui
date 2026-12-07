@@ -12,6 +12,7 @@ use Psr\Log\LoggerInterface;
 use Spryker\Zed\SecurityGui\Communication\Controller\PasswordController;
 use Spryker\Zed\SecurityGui\Communication\Form\ResetPasswordForm;
 use Spryker\Zed\SecurityGui\Communication\Form\ResetPasswordRequestForm;
+use Spryker\Zed\SecurityGui\Communication\Limiter\PasswordResetRequestLimiterInterface;
 use Spryker\Zed\SecurityGui\Communication\Logger\AuditLogger;
 use Spryker\Zed\SecurityGui\Communication\SecurityGuiCommunicationFactory;
 use Spryker\Zed\SecurityGui\Dependency\Facade\SecurityGuiToUserPasswordResetFacadeBridge;
@@ -33,6 +34,36 @@ use Symfony\Component\HttpFoundation\Request;
  */
 class PasswordControllerTest extends Unit
 {
+    protected const string EMAIL = 'user@spryker.com';
+
+    public function testResetRequestActionDoesNotRequestPasswordResetWhenEmailLimitIsReached(): void
+    {
+        // Arrange
+        $userPasswordResetFacadeMock = $this->getUserPasswordResetFacadeMock();
+        $passwordController = $this->getPasswordControllerWithEmailLimitMock(true, $userPasswordResetFacadeMock);
+
+        // Assert
+        $userPasswordResetFacadeMock->expects($this->never())->method('requestPasswordReset');
+        $passwordController->expects($this->never())->method('addSuccessMessage');
+        $passwordController->expects($this->once())->method('addErrorMessage')->with('Too many password reset requests. Please try again later.');
+
+        // Act
+        $passwordController->resetRequestAction(new Request());
+    }
+
+    public function testResetRequestActionRequestsPasswordResetWhenEmailLimitIsNotReached(): void
+    {
+        // Arrange
+        $userPasswordResetFacadeMock = $this->getUserPasswordResetFacadeMock();
+        $passwordController = $this->getPasswordControllerWithEmailLimitMock(false, $userPasswordResetFacadeMock);
+
+        // Assert
+        $userPasswordResetFacadeMock->expects($this->once())->method('requestPasswordReset');
+
+        // Act
+        $passwordController->resetRequestAction(new Request());
+    }
+
     public function testResetRequestActionAddsPasswordResetRequestedAuditLog(): void
     {
         // Arrange
@@ -76,6 +107,44 @@ class PasswordControllerTest extends Unit
         return $passwordControllerMock;
     }
 
+    protected function createReservingPasswordResetRequestLimiterMock(): PasswordResetRequestLimiterInterface
+    {
+        $passwordResetRequestLimiterMock = $this->createMock(PasswordResetRequestLimiterInterface::class);
+        $passwordResetRequestLimiterMock->method('reserveRequest')->willReturn(true);
+
+        return $passwordResetRequestLimiterMock;
+    }
+
+    /**
+     * @return \Spryker\Zed\SecurityGui\Communication\Controller\PasswordController|\PHPUnit\Framework\MockObject\MockObject
+     */
+    protected function getPasswordControllerWithEmailLimitMock(
+        bool $isLimitReached,
+        SecurityGuiToUserPasswordResetFacadeBridge $userPasswordResetFacadeMock
+    ): PasswordController {
+        $passwordResetRequestLimiterMock = $this->createMock(PasswordResetRequestLimiterInterface::class);
+        $passwordResetRequestLimiterMock->expects($this->once())
+            ->method('reserveRequest')
+            ->with(static::EMAIL)
+            ->willReturn(!$isLimitReached);
+
+        $factoryMock = $this->createMock(SecurityGuiCommunicationFactory::class);
+        $factoryMock->method('createResetPasswordRequestForm')->willReturn($this->getFormMock());
+        $factoryMock->method('createAuditLogger')->willReturn($this->createMock(AuditLogger::class));
+        $factoryMock->method('getUserPasswordResetFacade')->willReturn($userPasswordResetFacadeMock);
+        $factoryMock->method('createPasswordResetRequestLimiter')->willReturn($passwordResetRequestLimiterMock);
+
+        $passwordControllerMock = $this->getMockBuilder(PasswordController::class)
+            ->onlyMethods(['getFactory', 'isPasswordResetBlocked', 'incrementPasswordResetBlocker', 'addSuccessMessage', 'addErrorMessage'])
+            ->getMock();
+        $passwordControllerMock->method('getFactory')->willReturn($factoryMock);
+        $passwordControllerMock->method('isPasswordResetBlocked')->willReturn(false);
+        $passwordControllerMock->method('addSuccessMessage')->willReturn($passwordControllerMock);
+        $passwordControllerMock->method('addErrorMessage')->willReturn($passwordControllerMock);
+
+        return $passwordControllerMock;
+    }
+
     /**
      * @param string $expectedAuditLogMessage
      *
@@ -91,6 +160,8 @@ class PasswordControllerTest extends Unit
             ->willReturn($this->getFormMock());
         $securityGuiCommunicationFactoryMock->method('createAuditLogger')
             ->willReturn($this->getAuditLoggerMock($expectedAuditLogMessage));
+        $securityGuiCommunicationFactoryMock->method('createPasswordResetRequestLimiter')
+            ->willReturn($this->createReservingPasswordResetRequestLimiterMock());
         $securityGuiCommunicationFactoryMock->method('getUserPasswordResetFacade')
             ->willReturn($this->getUserPasswordResetFacadeMock());
         $securityGuiCommunicationFactoryMock->method('getConfig')
@@ -110,7 +181,7 @@ class PasswordControllerTest extends Unit
         $form->method('isValid')->willReturn(true);
         $form->method('handleRequest')->willReturn($form);
         $form->method('getData')->willReturn([
-            ResetPasswordRequestForm::FIELD_EMAIL => '',
+            ResetPasswordRequestForm::FIELD_EMAIL => static::EMAIL,
             ResetPasswordForm::FIELD_PASSWORD => '',
         ]);
 

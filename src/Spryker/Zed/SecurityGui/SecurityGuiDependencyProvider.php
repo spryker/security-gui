@@ -90,6 +90,8 @@ class SecurityGuiDependencyProvider extends AbstractBundleDependencyProvider
 
     public const string PLUGINS_USER_LOGIN_FORM_EXPANDER = 'PLUGINS_USER_LOGIN_FORM_EXPANDER';
 
+    public const string PLUGINS_USER_PASSWORD_RESET_REQUEST_FORM_EXPANDER = 'PLUGINS_USER_PASSWORD_RESET_REQUEST_FORM_EXPANDER';
+
     public function provideCommunicationLayerDependencies(Container $container): Container
     {
         $container = parent::provideCommunicationLayerDependencies($container);
@@ -109,6 +111,7 @@ class SecurityGuiDependencyProvider extends AbstractBundleDependencyProvider
         $container = $this->addBackOfficeUserRedirectStrategyPlugins($container);
         $container = $this->addHttpService($container);
         $container = $this->addUserLoginFormExpanderPlugins($container);
+        $container = $this->addUserPasswordResetRequestFormExpanderPlugins($container);
 
         return $container;
     }
@@ -335,6 +338,25 @@ class SecurityGuiDependencyProvider extends AbstractBundleDependencyProvider
      * @return list<\Spryker\Zed\SecurityGuiExtension\Dependency\Plugin\UserLoginFormExpanderPluginInterface>
      */
     protected function getUserLoginFormExpanderPlugins(): array
+    {
+        return [];
+    }
+
+    protected function addUserPasswordResetRequestFormExpanderPlugins(Container $container): Container
+    {
+        $container->set(static::PLUGINS_USER_PASSWORD_RESET_REQUEST_FORM_EXPANDER, function () {
+            return $this->getUserPasswordResetRequestFormExpanderPlugins();
+        });
+
+        return $container;
+    }
+
+    /**
+     * @api
+     *
+     * @return list<\Spryker\Zed\SecurityGuiExtension\Dependency\Plugin\UserPasswordResetRequestFormExpanderPluginInterface>
+     */
+    protected function getUserPasswordResetRequestFormExpanderPlugins(): array
     {
         return [];
     }

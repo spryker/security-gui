@@ -39,8 +39,21 @@ class ResetPasswordRequestForm extends AbstractType
      */
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
-        $this->addEmailField($builder)
-            ->addSubmitField($builder);
+        $this->addEmailField($builder);
+        $this->executeUserPasswordResetRequestFormExpanderPlugins($builder, $options);
+        $this->addSubmitField($builder);
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     */
+    protected function executeUserPasswordResetRequestFormExpanderPlugins(FormBuilderInterface $builder, array $options): FormBuilderInterface
+    {
+        foreach ($this->getFactory()->getUserPasswordResetRequestFormExpanderPlugins() as $userPasswordResetRequestFormExpanderPlugin) {
+            $builder = $userPasswordResetRequestFormExpanderPlugin->expand($builder, $options);
+        }
+
+        return $builder;
     }
 
     public function getBlockPrefix(): string

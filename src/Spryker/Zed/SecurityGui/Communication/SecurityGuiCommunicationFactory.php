@@ -26,6 +26,8 @@ use Spryker\Zed\SecurityGui\Communication\Expander\SecurityBuilderExpanderInterf
 use Spryker\Zed\SecurityGui\Communication\Form\LoginForm;
 use Spryker\Zed\SecurityGui\Communication\Form\ResetPasswordForm;
 use Spryker\Zed\SecurityGui\Communication\Form\ResetPasswordRequestForm;
+use Spryker\Zed\SecurityGui\Communication\Limiter\PasswordResetRequestLimiter;
+use Spryker\Zed\SecurityGui\Communication\Limiter\PasswordResetRequestLimiterInterface;
 use Spryker\Zed\SecurityGui\Communication\Logger\AuditLogger;
 use Spryker\Zed\SecurityGui\Communication\Logger\AuditLoggerInterface;
 use Spryker\Zed\SecurityGui\Communication\Plugin\Security\Handler\UserAuthenticationFailureHandler;
@@ -253,6 +255,14 @@ class SecurityGuiCommunicationFactory extends AbstractCommunicationFactory
         );
     }
 
+    public function createPasswordResetRequestLimiter(): PasswordResetRequestLimiterInterface
+    {
+        return new PasswordResetRequestLimiter(
+            $this->getSecurityBlockerClient(),
+            $this->getConfig(),
+        );
+    }
+
     /**
      * @return \Spryker\Shared\Kernel\StrategyResolverInterface<\Spryker\Zed\SecurityGui\Communication\Storage\LastVisitedPageStorageInterface>
      */
@@ -296,5 +306,13 @@ class SecurityGuiCommunicationFactory extends AbstractCommunicationFactory
     public function getUserLoginFormExpanderPlugins(): array
     {
         return $this->getProvidedDependency(SecurityGuiDependencyProvider::PLUGINS_USER_LOGIN_FORM_EXPANDER);
+    }
+
+    /**
+     * @return list<\Spryker\Zed\SecurityGuiExtension\Dependency\Plugin\UserPasswordResetRequestFormExpanderPluginInterface>
+     */
+    public function getUserPasswordResetRequestFormExpanderPlugins(): array
+    {
+        return $this->getProvidedDependency(SecurityGuiDependencyProvider::PLUGINS_USER_PASSWORD_RESET_REQUEST_FORM_EXPANDER);
     }
 }

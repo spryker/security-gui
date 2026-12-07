@@ -35,6 +35,8 @@ class PasswordController extends AbstractController
      */
     protected const BLOCKER_IDENTIFIER = 'password-reset';
 
+    protected const string ERROR_MESSAGE_PASSWORD_RESET_REQUEST_LIMIT_REACHED = 'Too many password reset requests. Please try again later.';
+
     protected function isPasswordResetBlocked(Request $request): bool
     {
         $config = $this->getFactory()->getConfig();
@@ -98,12 +100,20 @@ class PasswordController extends AbstractController
         }
 
         if ($resetRequestForm->isSubmitted() && $resetRequestForm->isValid()) {
-            $formData = $resetRequestForm->getData();
+            $email = (string)$resetRequestForm->getData()[ResetPasswordRequestForm::FIELD_EMAIL];
+
+            if (!$this->getFactory()->createPasswordResetRequestLimiter()->reserveRequest($email)) {
+                $this->addErrorMessage(static::ERROR_MESSAGE_PASSWORD_RESET_REQUEST_LIMIT_REACHED);
+                $this->getFactory()->createAuditLogger()->addPasswordResetRequestedAuditLog();
+
+                return $this->viewResponse($responseViewData);
+            }
+
             $this->getFactory()
                 ->getUserPasswordResetFacade()
                 ->requestPasswordReset(
                     (new UserPasswordResetRequestTransfer())
-                        ->setEmail($formData[ResetPasswordRequestForm::FIELD_EMAIL]),
+                        ->setEmail($email),
                 );
 
             $this->addSuccessMessage(
